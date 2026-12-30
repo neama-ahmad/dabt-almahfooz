@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ضبط المحفوظ</title>
+  <link rel="icon" href="img/logo.jpg">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/mobile-style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#b8913a">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+  <div class="top-bar">
+    <button type="button" id="themeToggle" class="theme-toggle" aria-label="تبديل المظهر">
+      <span id="themeIcon"><i class="fa-solid fa-moon"></i></span>
+      <span id="themeText">الوضع الليلي</span>
+    </button>
+  </div>
+  <header>
+    <div class="logo-wrap"><img src="img/logo.jpg" alt="ضبط المحفوظ"></div>
+    <p>يعينك على مراجعة حفظك وتثبيته بميزة التسميع «آية وآية»: آية ظاهرة وآية مخفية، فتبدأ أنت أو يبدأ التطبيق، وتتناوبان القراءة، ثم تُظهر الآية المخفية لتتأكد من حفظك. ويمكنك أيضًا إخفاء الآيات كلها والاستماع إلى قارئك المفضل.</p>
+  </header>
+  <button type="button" id="miniBar" aria-expanded="false" aria-controls="panel" aria-label="الخيارات" hidden>☰<small id="miniText" hidden></small></button>
+  <div id="panelSlot">
+  <div id="panel">
+  <div class="search-container">
+    <div id="tasmeeBox">
+    <div class="dropdowns-grid">
+    <div class="select-box">
+      <label for="reciterSelect">القارئ</label>
+      <select id="reciterSelect">
+        <option value="Alafasy_128kbps">مشاري العفاسي</option>
+        <option value="Husary_128kbps">محمود خليل الحصري</option>
+        <option value="Minshawy_Murattal_128kbps">محمد صديق المنشاوي (مرتل)</option>
+        <option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد (مرتل)</option>
+        <option value="Hani_Rifai_192kbps">هاني الرفاعي</option>
+        <option value="Muhammad_Ayyoub_128kbps" selected>محمد أيوب</option>
+      </select>
+    </div>
+    <div class="select-box">
+      <label for="methodSelect">التسميع</label>
+      <select id="methodSelect">
+        <option value="">وضع القراءة</option>
+        <option value="look">التسميع بالنظر</option>
+        <option value="write">التسميع بالكتابة</option>
+        <option value="voice">التسميع بالتلاوة</option>
+      </select>
+    </div>
+    <div class="select-box" id="subBox" hidden>
+      <label for="subSelect">طريقة الإخفاء</label>
+      <select id="subSelect">
+        <option value="">اختر الطريقة</option>
+        <option value="all">إخفاء جميع الآيات</option>
+        <option value="alt">إخفاء آية وعرض آية</option>
+      </select>
+    </div>
+    </div>
+    <div id="starter" role="group" aria-labelledby="starterTitle" hidden>
+      <p id="starterTitle">من يبدأ التلاوة؟</p>
+      <button type="button" class="chip" data-start="me" aria-pressed="false">
+        أنا أبدأ
+      </button>
+      <button type="button" class="chip" data-start="you" aria-pressed="false">
+        أنت تبدأ
+      </button>
+      <p class="hint">أنا أبدأ: الآية الأولى مخفية والثانية ظاهرة وهكذا بالتناوب.<br>أنت تبدأ: الآية الأولى ظاهرة والثانية مخفية لتكمل أنت وهكذا بالتناوب.</p>
+    </div>
+    </div>
+    <div class="dropdowns-grid">
+      <div class="select-box">
+        <label for="surahSelect">السورة</label>
+        <select id="surahSelect" disabled><option value="">اختر السورة</option></select>
+      </div>
+    </div>
+    
+  </div>
+  </div>
+  </div>
+  <div id="status">جاري تحميل بيانات المصحف الشريف...</div>
+  <div id="results"></div>
+  <footer class="site-footer">
+  <span>للملاحظات والاستفسارات تواصل معي عبر تيليجرام:</span>
+  <a href="https://t.me/noom_pc" target="_blank" rel="noopener noreferrer" dir="ltr">
+    <i class="fa-brands fa-telegram"></i> @noom_pc
+  </a>
+</footer>
+  <script src="js/check.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
