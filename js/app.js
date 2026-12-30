@@ -102,6 +102,18 @@ function openEditor(card) {
   if ($('methodSelect').value === 'voice') record(card);
   else card.querySelector('textarea').focus();
 }
+// ذبذبات تتحرك بحسب مستوى صوت الطالب (بالديسيبل)
+function waveMeter(wave) {
+  const bars = [...wave.children];
+  const levels = bars.map(() => 0);
+  bars.forEach(b => { b.style.transform = 'scaleY(.08)'; });
+  return db => {
+    levels.push(Math.min(1, Math.max(0, (db + 60) / 45)));
+    levels.shift();
+    bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(.08, levels[i])})`; });
+  };
+}
+
 // التسميع بالتلاوة: يسجل الطالب صوته ثم تُعرض نتيجة كل كلمة
 async function record(card) {
   const box = card.querySelector('textarea'), heard = card.querySelector('.heard');
@@ -114,7 +126,8 @@ async function record(card) {
   stopAudio();
   heard.textContent = 'جاري التجهيز…';
   try {
-    const started = await Voice.start(card, shown, Number(card.id.slice(1)), text => { heard.textContent = text; });
+    const started = await Voice.start(card, shown, Number(card.id.slice(1)),
+      text => { heard.textContent = text; }, waveMeter(card.querySelector('.wave')));
     if (!started) return;
     heard.textContent = 'ابدأ التلاوة الآن…';
     stop.hidden = false;
@@ -249,10 +262,13 @@ function showSurah(number) {
     s.verses.map(v => `
       <div class="verse" id="a${v.id}" tabindex="0">
         <div class="write-area" hidden>
+          <div class="input-box">
           <textarea rows="3" lang="ar" dir="rtl" spellcheck="false" autocomplete="off" autocorrect="off" aria-label="اكتب الآية ${v.id}" placeholder="اكتب الآية هنا"></textarea>
           <div class="heard" hidden aria-live="polite"></div>
-          <button class="copy-btn stop-btn" hidden><i class="fa-solid fa-stop"></i> إيقاف وتحقق</button>
-          <button class="copy-btn check-btn"><i class="fa-solid fa-check"></i> تحقق</button>
+          <div class="wave" aria-hidden="true">${'<i></i>'.repeat(28)}</div>
+          <button class="copy-btn stop-btn verify-btn" hidden><i class="fa-solid fa-stop"></i> إيقاف وتحقق</button>
+          <button class="copy-btn check-btn verify-btn"><i class="fa-solid fa-check"></i> تحقق</button>
+          </div>
           <div class="check-result" aria-live="polite"></div>
           <button class="copy-btn close-btn"><i class="fa-solid fa-xmark"></i> إغلاق</button>
         </div>
@@ -378,3 +394,33 @@ $('panel').addEventListener('change', e => {
 $('starter').addEventListener('click', e => {
   if (e.target.closest('[data-start]') && isOpen) closePanel();
 });
+
+// ——— تثبيت التطبيق ———
+let installEvent = null;
+const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+$('installBtn').hidden = installed();
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installEvent = e;
+});
+window.addEventListener('appinstalled', () => {
+  $('installBtn').hidden = true;
+  $('installHelp').hidden = true;
+});
+
+$('installBtn').onclick = async () => {
+  if (installEvent) {
+    const event = installEvent;
+    installEvent = null;
+    await event.prompt();
+    return;
+  }
+  // متصفحات لا توفر نافذة التثبيت (مثل Safari): نعرض الخطوات
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('installHelp').textContent = ios
+    ? 'اضغط زر المشاركة في المتصفح، ثم اختر «إضافة إلى الشاشة الرئيسية».'
+    : 'افتح قائمة المتصفح، ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+  $('installHelp').hidden = !$('installHelp').hidden;
+};
