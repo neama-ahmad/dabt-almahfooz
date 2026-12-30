@@ -74,9 +74,8 @@ $('methodSelect').onchange = () => {
   $('subSelect').value = '';
   starter = '';
   if ($('methodSelect').value === 'write') loadSimple().catch(() => {});
-  if ($('methodSelect').value === 'voice') Voice.load(text => { $('status').textContent = text; })
-    .then(() => { $('status').textContent = 'التعرف على التلاوة جاهز.'; })
-    .catch(() => { $('status').textContent = 'تعذر تنزيل ملفات التعرف، تحقق من الاتصال.'; });
+  if ($('methodSelect').value === 'voice' && !Voice.isReady()) Voice.load()
+    .catch(() => { $('status').textContent = 'تعذر تنزيل ملفات التلاوة، تحقق من الاتصال.'; });
   applyTasmee();
 };
 $('subSelect').onchange = () => { starter = ''; applyTasmee(); };
@@ -102,17 +101,25 @@ function openEditor(card) {
   if ($('methodSelect').value === 'voice') record(card);
   else card.querySelector('textarea').focus();
 }
-// ذبذبات تتحرك بحسب مستوى صوت الطالب (بالديسيبل)
+// الأعمدة تتحرك باستمرار، وترتفع أكثر كلما ارتفع صوت الطالب
 function waveMeter(wave) {
-  const bars = [...wave.children];
-  const levels = bars.map(() => 0);
-  bars.forEach(b => { b.style.transform = 'scaleY(.08)'; });
+  wave.style.transform = 'scaleY(.4)';
   return db => {
-    levels.push(Math.min(1, Math.max(0, (db + 60) / 45)));
-    levels.shift();
-    bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(.08, levels[i])})`; });
+    const level = Math.min(1, Math.max(0, (db + 60) / 45));
+    wave.style.transform = `scaleY(${.4 + .6 * level})`;
   };
 }
+
+// عبارة عدد الكلمات الناقصة
+const missingText = n => n === 1 ? 'كلمة واحدة ناقصة' : n === 2 ? 'كلمتان ناقصتان'
+  : n <= 10 ? `${ar(n)} كلمات ناقصة` : `${ar(n)} كلمة ناقصة`;
+
+const MISTAKES = {
+  wrong_word: 'كلمة خاطئة', added_word: 'كلمة زائدة', skipped_passage: 'تجاوز موضع',
+  short_vowel: 'خطأ في الحركة', long_vowel: 'خطأ في المد', vowel_length: 'خطأ في المد',
+  madd_natural: 'خطأ في المد', missing_shadda: 'نقص الشدة', tafkheem: 'خطأ في التفخيم',
+  ghunna: 'خطأ في الغنة', qalqalah: 'خطأ في القلقلة'
+};
 
 // التسميع بالتلاوة: يسجل الطالب صوته ثم تُعرض نتيجة كل كلمة
 async function record(card) {
@@ -124,14 +131,18 @@ async function record(card) {
   heard.hidden = false;
   stop.hidden = true;
   stopAudio();
-  heard.textContent = 'جاري التجهيز…';
+  const wave = card.querySelector('.wave');
+  heard.classList.remove('bad');
+  heard.textContent = Voice.isReady() ? '' : 'جاري تجهيز التلاوة…';
+  heard.hidden = Voice.isReady();
   try {
     const started = await Voice.start(card, shown, Number(card.id.slice(1)),
-      text => { heard.textContent = text; }, waveMeter(card.querySelector('.wave')));
+      text => { heard.textContent = text; }, waveMeter(wave));
     if (!started) return;
-    heard.textContent = 'ابدأ التلاوة الآن…';
+    heard.hidden = true; // مباشرة إلى الذبذبات
     stop.hidden = false;
   } catch (e) {
+    heard.hidden = false;
     heard.textContent = e.name === 'MicrophoneError' || e.name === 'NotAllowedError'
       ? 'اسمح للموقع باستخدام الميكروفون ثم اضغط إغلاق وأعد المحاولة.'
       : 'تعذر تشغيل التعرف على التلاوة. تحقق من الاتصال ثم اضغط إغلاق وأعد المحاولة.';
@@ -141,6 +152,7 @@ async function record(card) {
 async function checkVoice(card) {
   const heard = card.querySelector('.heard'), out = card.querySelector('.check-result');
   card.querySelector('.stop-btn').hidden = true;
+  heard.hidden = false;
   heard.textContent = 'جاري التحقق…';
   let result;
   try { result = await Voice.stop(); }
@@ -148,34 +160,39 @@ async function checkVoice(card) {
   if (!result || result.owner !== card || card.querySelector('.write-area').hidden) return;
 
   const { mistakes } = result;
-  if (!result.heard.size && !mistakes.length) {
-    heard.textContent = 'لم أتعرف على تلاوتك. اضغط إغلاق وأعد المحاولة.';
-    return;
-  }
   const ayah = Number(card.id.slice(1));
   const words = surahs[shown - 1].verses[ayah - 1].text.split(/\s+/).filter(w => /[\u0621-\u064A\u0671]/.test(w));
   const line = document.createElement('div');
   line.className = 'typed';
-  let unheard = 0;
+  let missing = 0, correct = 0;
+  const notes = new Set();
   words.forEach((word, i) => {
     const found = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1);
+    const omitted = found.some(m => m.errorClass === 'omitted_word') || (!result.heard.has(i + 1) && !found.length);
+    found.filter(m => m.errorClass !== 'omitted_word').forEach(m =>
+      notes.add(MISTAKES[m.errorClass] || (m.errorClass.startsWith('consonant') ? 'إبدال حرف' : 'خطأ في النطق')));
+    if (omitted) { missing++; return; }
     const span = document.createElement('span');
     span.textContent = word;
-    if (found.some(m => m.errorClass === 'wrong_word')) span.className = 'wrong';
-    else if (found.some(m => m.errorClass !== 'added_word')) span.className = 'missing';
-    else if (!result.heard.has(i + 1)) { span.textContent = '…'; unheard++; }
+    const wrong = found.some(m => m.errorClass !== 'added_word');
+    span.className = wrong ? 'wrong' : 'ok';
+    if (!wrong) correct++;
     line.append(span, ' ');
-    if (found.some(m => m.errorClass === 'added_word')) {
-      const extra = document.createElement('span');
-      extra.className = 'missing';
-      extra.textContent = '[زيادة] ';
-      line.append(extra);
-    }
   });
+
+  // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
+  if (!correct) {
+    heard.classList.add('bad');
+    heard.textContent = 'تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد التلاوة.';
+    return;
+  }
+  const report = [];
+  if (notes.size) report.push([...notes].join('، '));
+  if (missing) report.push(missingText(missing));
   const title = document.createElement('p');
-  title.className = mistakes.length || unheard ? 'bad' : 'good';
-  title.textContent = mistakes.length ? `مواضع تحتاج مراجعة: ${ar(mistakes.length)}`
-    : unheard ? 'لم أسمع الآية كاملة.' : 'أحسنت، لم يُرصد خطأ في الكلمات.';
+  title.className = report.length || mistakes.length ? 'bad' : 'good';
+  title.textContent = report.length ? report.join(' • ')
+    : mistakes.length ? `مواضع تحتاج مراجعة: ${ar(mistakes.length)}` : 'أحسنت، لم يُرصد خطأ.';
   heard.hidden = true;
   out.textContent = '';
   out.append(line, title);
@@ -225,15 +242,29 @@ async function checkAyah(card) {
   card.querySelector('.check-btn').hidden = true;
   const line = document.createElement('div');
   line.className = 'typed';
-  parts.forEach(p => {
+  const missing = parts.filter(p => p.type === 'missing').length;
+  // لم يكتب أي كلمة من الآية
+  if (!parts.some(p => p.type === 'ok')) {
+    const wrong = document.createElement('p');
+    wrong.className = 'bad';
+    wrong.textContent = 'إجابتك خاطئة. اضغط «إغلاق» ثم أعد المحاولة.';
+    out.append(wrong);
+    return;
+  }
+  parts.filter(p => p.type !== 'missing').forEach(p => {
     const span = document.createElement('span');
     span.className = p.type;
-    span.textContent = p.type === 'missing' ? '[كلمة ناقصة]' : p.text;
+    span.textContent = p.text;
     line.append(span, ' ');
   });
+  const wrongCount = errors - missing;
+  const report = [];
+  if (wrongCount) report.push(`عدد الأخطاء: ${ar(wrongCount)}`);
+  if (missing) report.push(missingText(missing));
   const title = document.createElement('p');
   title.className = errors ? 'bad' : 'good';
-  title.textContent = errors ? `عدد الأخطاء: ${ar(errors)}` : voice ? 'أحسنت، الكلمات مطابقة (دون فحص التشكيل والتجويد).' : 'أحسنت، كتابتك مطابقة (دون فحص التشكيل).';
+  title.textContent = errors ? report.join(' • ')
+    : voice ? 'أحسنت، الكلمات مطابقة (دون فحص التشكيل والتجويد).' : 'أحسنت، كتابتك مطابقة (دون فحص التشكيل).';
   out.append(line, title);
 }
 $('starter').onclick = e => {
@@ -424,3 +455,12 @@ $('installBtn').onclick = async () => {
     : 'افتح قائمة المتصفح، ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
   $('installHelp').hidden = !$('installHelp').hidden;
 };
+
+// ——— تجهيز التلاوة عند فتح التطبيق حتى لا ينتظر الطالب ———
+window.addEventListener('load', () => setTimeout(() => {
+  if (!navigator.mediaDevices?.getUserMedia) return;
+  const note = $('voiceStatus');
+  Voice.load(text => { note.textContent = text; note.hidden = false; })
+    .then(() => { note.hidden = true; })
+    .catch(() => { note.hidden = true; });
+}, 500));
