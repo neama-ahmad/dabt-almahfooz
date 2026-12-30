@@ -1,5 +1,5 @@
 // غيّر رقم النسخة عند تحديث الملفات
-const CACHE = 'dabt-v13';
+const CACHE = 'dabt-v1';
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
