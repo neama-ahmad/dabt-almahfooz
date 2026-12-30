@@ -1,36 +1,46 @@
 // التعرف على التلاوة بمكتبة Tilawa (tilawa.dev): يعمل على جهاز الطالب
 const Voice = (() => {
-  let engine = null, loading = null, current = null, listener = null;
+  let engine = null, loading = null, lib = null, current = null, listener = null;
 
-  // أول مرة تُنزَّل ملفات التعرف (نحو 42 م.ب) ثم تُحفظ على الجهاز
+  // ملفات التعرف مستضافة مع التطبيق (مجلد tilawa)، وتُنزَّل مرة واحدة ثم تُحفظ
   function load(onProgress) {
-    listener = onProgress || listener;
-    loading ||= import('./vendor/tilawa.js').then(async lib => {
+    if (onProgress) listener = onProgress;
+    loading ||= import('./vendor/tilawa.js').then(async module => {
+      lib = module;
+      const base = new URL('tilawa/', document.baseURI).href;
       engine = await lib.createTilawa({
-        onProgress: p => listener?.(p.stage === 'model'
-          ? `جاري تنزيل ملفات التعرف… ${Math.round(100 * p.loaded / p.total)}%`
-          : 'جاري تجهيز التعرف على التلاوة…')
+        assetBase: base,
+        wasmPaths: base + 'runtime/',
+        telemetry: false, // لا تُرسل أي بيانات استخدام
+        onProgress: p => listener?.(p.stage === 'model' && !p.fromCache
+          ? `جاري تنزيل ملفات التلاوة للمرة الأولى… ${Math.round(100 * p.loaded / p.total)}%`
+          : 'جاري تجهيز التلاوة…')
       });
+      navigator.storage?.persist?.();
       return lib;
     }).catch(e => { loading = null; throw e; });
     return loading;
   }
 
-  async function start(owner, surah, ayah, onStatus) {
+  async function start(owner, surah, ayah, onStatus, onLevel) {
     cancel();
     const me = current = { owner, heard: new Set() };
     let prepared = null;
     try {
-      // يُطلب الميكروفون مباشرة من ضغطة الطالب إن كانت المكتبة جاهزة
-      const ready = loading && engine ? await loading : await load(onStatus);
-      if (current !== me) return false;
-      prepared = ready.prepareMicrophone();
+      // يُطلب الميكروفون من ضغطة الطالب نفسها متى كانت المكتبة محملة
+      prepared = lib ? lib.prepareMicrophone() : null;
+      if (!engine) await load(onStatus);
+      if (current !== me) { prepared?.release(); return false; }
+      prepared ||= lib.prepareMicrophone();
       me.session = engine.startMemorization({ surah, fromAyah: ayah, toAyah: ayah });
       me.mic = await engine.listen(me.session, {
         prepared,
+        onLevel: db => { if (current === me) onLevel?.(db); },
         onEvents: events => events.forEach(e => {
-          const span = e.type === 'position' && e.observed[0]?.span;
-          if (!span) return;
+          const found = e.type === 'position' && e.observed[0];
+          // نتجاهل التخمين الضعيف الذي قد ينتج عن ضجيج دون تلاوة
+          if (!found || (found.confidence <= 0.5 && !found.support?.matched)) return;
+          const span = found.span;
           for (let w = span.start.word; w <= span.end.word; w++)
             if (span.start.ayah === ayah && span.end.ayah === ayah) me.heard.add(w);
         })
@@ -68,5 +78,5 @@ const Voice = (() => {
     drop(s);
   }
 
-  return { load, start, stop, cancel };
+  return { load, start, stop, cancel, isReady: () => !!engine };
 })();
