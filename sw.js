@@ -1,5 +1,7 @@
 // غيّر رقم النسخة عند تحديث الملفات
-const CACHE = 'dabt-v1';
+const CACHE = 'dabt-v2';
+const RUNTIME_CACHE = 'tilawa-runtime-1.30.0';
+const RUNTIME = ['tilawa/runtime/ort-wasm-simd-threaded.wasm', 'tilawa/runtime/ort-wasm-simd-threaded.mjs'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
@@ -16,6 +18,9 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(async c => {
     await c.addAll(FILES);
     await Promise.allSettled(FONTS.map(f => c.add(f)));
+    // ملفات تشغيل التلاوة تبقى محفوظة عبر تحديثات التطبيق
+    const runtime = await caches.open(RUNTIME_CACHE);
+    await Promise.allSettled(RUNTIME.map(async f => (await runtime.match(f)) || runtime.add(f)));
     await self.skipWaiting();
   }));
 });
@@ -39,8 +44,15 @@ self.addEventListener('fetch', e => {
   const url = new URL(request.url);
   // التلاوات لا تُخزَّن، وتحتاج إلى اتصال
   if (request.method !== 'GET' || url.hostname === 'everyayah.com') return;
-  // ملفات التعرف تحفظها المكتبة بنفسها، فلا نكررها
-  if (url.hostname === 'tilawa.dev' && !url.pathname.includes('/runtime/')) return;
+  // ملفات النموذج تحفظها المكتبة بنفسها، فلا نكررها ولا نعيد تنزيلها
+  if (/\/tilawa\/(models|reference)\//.test(url.pathname)) return;
+  if (url.pathname.includes('/tilawa/runtime/')) {
+    e.respondWith(caches.match(request).then(hit => hit || fetch(request).then(async r => {
+      if (r.ok) await (await caches.open(RUNTIME_CACHE)).put(request, r.clone());
+      return r;
+    })));
+    return;
+  }
   if (url.origin === location.origin) {
     // ملفات التطبيق: الشبكة أولاً لتصل التحديثات، ثم المخزن
     e.respondWith(fetch(request).then(r => save(request, r))
