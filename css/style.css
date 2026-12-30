@@ -534,3 +534,15 @@ body.dark .check-result .bad, body.dark .check-result .wrong, body.dark .check-r
 .wave:has(~ .stop-btn[hidden]) { display: none; }
 body.dark .input-box { border-color: #3fae9c; }
 body.dark .wave i { background: #3fae9c; }
+
+/* ذبذبات متحركة ترتفع وتنزل */
+.wave { transition: transform .12s linear; }
+.wave i { transform: none; transition: none; animation: wave .9s ease-in-out infinite alternate; }
+.wave i:nth-child(3n) { animation-duration: .6s; animation-delay: -.3s; }
+.wave i:nth-child(4n+1) { animation-duration: 1.1s; animation-delay: -.7s; }
+.wave i:nth-child(5n+2) { animation-duration: .75s; animation-delay: -.5s; }
+@keyframes wave { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+.heard[hidden], #voiceStatus[hidden] { display: none; }
+.heard.bad { color: #d32f2f; }
+body.dark .heard.bad { color: #ff8a80; }
+#voiceStatus { text-align: center; font-size: 13px; color: var(--muted); margin: 4px 0; }
