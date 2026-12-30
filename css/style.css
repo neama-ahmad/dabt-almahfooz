@@ -517,3 +517,20 @@ body.dark .check-result .bad, body.dark .check-result .wrong, body.dark .check-r
 #starter:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 #starterTitle { width: 100%; }
 #starter .hint { width: 100%; margin: 0; font-size: 13px; line-height: 1.8; color: var(--muted); }
+
+#installBtn[hidden], #installHelp[hidden] { display: none; }
+.top-bar { gap: 8px; flex-wrap: wrap; }
+#installHelp { margin: 8px 0; padding: 10px 14px; border: 1.5px solid var(--primary); border-radius: 12px; text-align: center; font-size: 14px; }
+
+/* صندوق الكتابة والاستماع وزر التحقق بداخله */
+.input-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border: 2px solid #1f7a6d; border-radius: 16px; background: var(--bg); }
+.input-box:not(:has(> :not([hidden], .wave))) { display: none; }
+.input-box textarea { border: 0; margin: 0; background: transparent; }
+.input-box .heard { width: 100%; box-sizing: border-box; margin: 0; border: 0; text-align: center; }
+.copy-btn.verify-btn { align-self: stretch; justify-content: center; padding: 11px; border: 0; border-radius: 12px; background: #1f7a6d; color: #fff; font-size: 16px; font-weight: bold; }
+.copy-btn.verify-btn i, .copy-btn.verify-btn svg { color: #fff; }
+.wave { display: flex; align-items: center; justify-content: center; gap: 3px; height: 48px; direction: ltr; }
+.wave i { width: 4px; height: 100%; border-radius: 4px; background: #1f7a6d; transform: scaleY(.08); transition: transform .08s linear; }
+.wave:has(~ .stop-btn[hidden]) { display: none; }
+body.dark .input-box { border-color: #3fae9c; }
+body.dark .wave i { background: #3fae9c; }
