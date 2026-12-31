@@ -22,7 +22,7 @@
     </button>
   </div>
   <p id="voiceStatus" role="status" hidden></p>
-  <p id="installHelp" role="status" hidden></p>
+  
   <header>
     <div class="logo-wrap"><img src="img/logo.jpg" alt="ضبط المحفوظ"></div>
     <p>يعينك على مراجعة حفظك وتثبيته بميزة التسميع «آية وآية»: آية ظاهرة وآية مخفية، فتبدأ أنت أو يبدأ التطبيق، وتتناوبان القراءة، ثم تُظهر الآية المخفية لتتأكد من حفظك. ويمكنك أيضًا إخفاء الآيات كلها والاستماع إلى قارئك المفضل.</p>
@@ -91,6 +91,16 @@
     <i class="fa-brands fa-telegram"></i> @noom_pc
   </a>
 </footer>
+  <div id="installModal" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+    <div class="install-card">
+      <img src="icons/icon-192.png" alt="">
+      <h2 id="installTitle">ثبّت تطبيق ضبط المحفوظ</h2>
+      <p id="iosSteps" hidden>اضغط زر المشاركة <i class="fa-solid fa-arrow-up-from-bracket"></i> في المتصفح، ثم اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».</p>
+      <p id="installNote" role="status"></p>
+      <button type="button" id="installNow">تثبيت التطبيق</button>
+      <button type="button" id="installLater">لاحقًا</button>
+    </div>
+  </div>
   <script src="js/check.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/app.js"></script>
