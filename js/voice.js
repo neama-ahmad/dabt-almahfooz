@@ -16,10 +16,25 @@ const Voice = (() => {
           ? `جاري تنزيل ملفات التلاوة للمرة الأولى… ${Math.round(100 * p.loaded / p.total)}%`
           : 'جاري تجهيز التلاوة…')
       });
+      await warmup().catch(() => {});
       navigator.storage?.persist?.();
       return lib;
     }).catch(e => { loading = null; throw e; });
     return loading;
+  }
+
+  // تسخين المحرك بتلاوة قصيرة (لا تُشغَّل للطالب) حتى يكون أول تحقق سريعاً
+  async function warmup() {
+    const data = await (await fetch('tilawa/warmup.wav')).arrayBuffer();
+    const context = new OfflineAudioContext(1, 1, 16000);
+    const pcm = (await context.decodeAudioData(data)).getChannelData(0);
+    const session = engine.startMemorization({ surah: 36, fromAyah: 2, toAyah: 2 });
+    for (let i = 0; i < pcm.length; i += 1600) {
+      await session.pushAudio(pcm.slice(i, i + 1600), 16000);
+      await new Promise(r => setTimeout(r)); // لا نجمّد الواجهة
+    }
+    await session.end();
+    session.dispose();
   }
 
   async function start(owner, surah, ayah, onStatus, onLevel) {
@@ -59,7 +74,7 @@ const Voice = (() => {
     const me = current;
     if (!me?.mic) return null;
     // مهلة قصيرة حتى لا يُقطع آخر الآية عند الضغط على إيقاف
-    await new Promise(r => setTimeout(r, 700));
+    await new Promise(r => setTimeout(r, 350));
     if (current !== me) return null;
     current = null;
     await me.mic.stop();
