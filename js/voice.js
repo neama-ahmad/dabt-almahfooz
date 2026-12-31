@@ -24,7 +24,7 @@ const Voice = (() => {
 
   async function start(owner, surah, ayah, onStatus, onLevel) {
     cancel();
-    const me = current = { owner, heard: new Set() };
+    const me = current = { owner, heard: new Set(), reached: 0 };
     let prepared = null;
     try {
       // يُطلب الميكروفون من ضغطة الطالب نفسها متى كانت المكتبة محملة
@@ -38,6 +38,7 @@ const Voice = (() => {
         onLevel: db => { if (current === me) onLevel?.(db); },
         onEvents: events => events.forEach(e => {
           const found = e.type === 'position' && e.observed[0];
+          if (found && found.span.end.ayah === ayah) me.reached = Math.max(me.reached, found.span.end.word);
           // نتجاهل التخمين الضعيف الذي قد ينتج عن ضجيج دون تلاوة
           if (!found || (found.confidence <= 0.5 && !found.support?.matched)) return;
           const span = found.span;
@@ -63,7 +64,7 @@ const Voice = (() => {
     me.session.mistakes().forEach(m => latest.set(m.id, m));
     const mistakes = [...latest.values()].filter(m => m.state === 'confirmed');
     me.session.dispose();
-    return { owner: me.owner, heard: me.heard, mistakes };
+    return { owner: me.owner, heard: me.heard, reached: me.reached, mistakes };
   }
 
   function drop(s) {
