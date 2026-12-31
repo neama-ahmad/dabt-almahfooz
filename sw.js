@@ -1,5 +1,5 @@
 // غيّر رقم النسخة عند تحديث الملفات
-const CACHE = 'dabt-v19';
+const CACHE = 'dabt-v4';
 const RUNTIME_CACHE = 'tilawa-runtime-1.30.0';
 const RUNTIME = ['tilawa/runtime/ort-wasm-simd-threaded.wasm', 'tilawa/runtime/ort-wasm-simd-threaded.mjs'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/';
