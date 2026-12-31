@@ -24,7 +24,7 @@ const Voice = (() => {
 
   async function start(owner, surah, ayah, onStatus, onLevel) {
     cancel();
-    const me = current = { owner, heard: new Set(), reached: 0 };
+    const me = current = { owner, heard: new Set(), reached: 0, peak: -100 };
     let prepared = null;
     try {
       // يُطلب الميكروفون من ضغطة الطالب نفسها متى كانت المكتبة محملة
@@ -35,7 +35,7 @@ const Voice = (() => {
       me.session = engine.startMemorization({ surah, fromAyah: ayah, toAyah: ayah });
       me.mic = await engine.listen(me.session, {
         prepared,
-        onLevel: db => { if (current === me) onLevel?.(db); },
+        onLevel: db => { if (current === me) { me.peak = Math.max(me.peak, db); onLevel?.(db); } },
         onEvents: events => events.forEach(e => {
           const found = e.type === 'position' && e.observed[0];
           if (found && found.span.end.ayah === ayah) me.reached = Math.max(me.reached, found.span.end.word);
@@ -58,13 +58,16 @@ const Voice = (() => {
   async function stop() {
     const me = current;
     if (!me?.mic) return null;
+    // مهلة قصيرة حتى لا يُقطع آخر الآية عند الضغط على إيقاف
+    await new Promise(r => setTimeout(r, 700));
+    if (current !== me) return null;
     current = null;
     await me.mic.stop();
     const latest = new Map();
     me.session.mistakes().forEach(m => latest.set(m.id, m));
     const mistakes = [...latest.values()].filter(m => m.state === 'confirmed');
     me.session.dispose();
-    return { owner: me.owner, heard: me.heard, reached: me.reached, mistakes };
+    return { owner: me.owner, heard: me.heard, reached: me.reached, peak: me.peak, mistakes };
   }
 
   function drop(s) {
