@@ -114,12 +114,8 @@ function waveMeter(wave) {
 const missingText = n => n === 1 ? 'كلمة واحدة ناقصة' : n === 2 ? 'كلمتان ناقصتان'
   : n <= 10 ? `${ar(n)} كلمات ناقصة` : `${ar(n)} كلمة ناقصة`;
 
-const MISTAKES = {
-  wrong_word: 'كلمة خاطئة', added_word: 'كلمة زائدة', skipped_passage: 'تجاوز موضع',
-  short_vowel: 'خطأ في الحركة', long_vowel: 'خطأ في المد', vowel_length: 'خطأ في المد',
-  madd_natural: 'خطأ في المد', missing_shadda: 'نقص الشدة', tafkheem: 'خطأ في التفخيم',
-  ghunna: 'خطأ في الغنة', qalqalah: 'خطأ في القلقلة'
-};
+// أنواع أخطاء التجويد التي لا نحاسب عليها
+const TAJWEED = ['madd_natural', 'vowel_length', 'tafkheem', 'ghunna', 'qalqalah'];
 
 // التسميع بالتلاوة: يسجل الطالب صوته ثم تُعرض نتيجة كل كلمة
 async function record(card) {
@@ -159,43 +155,45 @@ async function checkVoice(card) {
   catch (e) { heard.textContent = 'تعذر التحقق. اضغط إغلاق وأعد المحاولة.'; return; }
   if (!result || result.owner !== card || card.querySelector('.write-area').hidden) return;
 
-  const { mistakes } = result;
+  // نحاسب على الكلمات والحركات فقط، لا على أحكام التجويد
+  const mistakes = result.mistakes.filter(m => !TAJWEED.includes(m.errorClass));
   const ayah = Number(card.id.slice(1));
   const words = surahs[shown - 1].verses[ayah - 1].text.split(/\s+/).filter(w => /[\u0621-\u064A\u0671]/.test(w));
-  const line = document.createElement('div');
-  line.className = 'typed';
+  const reached = Math.max(result.reached || 0, ...result.heard);
+  const wrong = [], extra = [];
   let missing = 0, correct = 0;
-  const notes = new Set();
   words.forEach((word, i) => {
-    const found = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1);
-    const omitted = found.some(m => m.errorClass === 'omitted_word') || (!result.heard.has(i + 1) && !found.length);
-    found.filter(m => m.errorClass !== 'omitted_word').forEach(m =>
-      notes.add(MISTAKES[m.errorClass] || (m.errorClass.startsWith('consonant') ? 'إبدال حرف' : 'خطأ في النطق')));
-    if (omitted) { missing++; return; }
-    const span = document.createElement('span');
-    span.textContent = word;
-    const wrong = found.some(m => m.errorClass !== 'added_word');
-    span.className = wrong ? 'wrong' : 'ok';
-    if (!wrong) correct++;
-    line.append(span, ' ');
+    const found = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1)
+      .map(m => m.errorClass);
+    // ناقصة فقط إذا أكد المحرك تجاوزها، أو توقف الطالب قبلها
+    if (found.includes('omitted_word') || found.includes('skipped_passage') || (!found.length && i + 1 > reached)) {
+      missing++;
+      return;
+    }
+    if (found.includes('added_word')) extra.push(word);
+    if (found.some(c => c !== 'added_word')) wrong.push(word);
+    else correct++;
   });
 
-  // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
-  if (!correct) {
-    heard.classList.add('bad');
-    heard.textContent = 'تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد التلاوة.';
-    return;
-  }
-  const report = [];
-  if (notes.size) report.push([...notes].join('، '));
-  if (missing) report.push(missingText(missing));
-  const title = document.createElement('p');
-  title.className = report.length || mistakes.length ? 'bad' : 'good';
-  title.textContent = report.length ? report.join(' • ')
-    : mistakes.length ? `مواضع تحتاج مراجعة: ${ar(mistakes.length)}` : 'أحسنت، لم يُرصد خطأ.';
   heard.hidden = true;
   out.textContent = '';
-  out.append(line, title);
+  const say = (text, type) => {
+    const p = document.createElement('p');
+    p.className = type;
+    p.textContent = text;
+    out.append(p);
+  };
+  // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
+  if (!correct && !extra.length) {
+    say('تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد المحاولة.', 'bad');
+    return;
+  }
+  const quote = list => list.map(w => `(${w})`).join(' ');
+  if (wrong.length) say(`أنت أخطأت في ${wrong.length === 1 ? 'هذه الكلمة' : 'هذه الكلمات'}: ${quote(wrong)}`, 'bad');
+  if (extra.length) say(`قرأت زيادة بعد: ${quote(extra)}`, 'bad');
+  if (missing) say(missingText(missing), 'bad');
+  if (wrong.length || extra.length || missing) say('اضغط «إغلاق» ثم أعد المحاولة.', 'bad');
+  else say('أحسنت، قراءتك صحيحة.', 'good');
 }
 // يمسح المحاولة ويعيد المربع كما كان
 function closeEditor(card) {
