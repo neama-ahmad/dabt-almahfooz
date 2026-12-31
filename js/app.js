@@ -434,20 +434,10 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('installBtn').hidden = installed();
 
-// في أندرويد تظهر نافذة التثبيت الخاصة بالمتصفح نفسه، ولا ننشئ مربعاً خاصاً.
-// المتصفح لا يسمح بفتحها إلا بعد لمسة، فنفتحها مع أول لمسة في أول مرة فقط.
-function askedBefore() {
-  try { return localStorage.getItem('installAsked') === '1'; } catch (e) { return false; }
-}
-function markAsked() {
-  try { localStorage.setItem('installAsked', '1'); } catch (e) {}
-}
-
 async function install() {
   if (!installEvent) return false;
   const event = installEvent;
   installEvent = null;
-  markAsked();
   await event.prompt();
   const { outcome } = (await event.userChoice) || {};
   if (outcome === 'accepted' && !installDone) {
@@ -474,7 +464,6 @@ function installStatus(text, state = '', hideAfter = 0) {
 // آيفون لا يملك نافذة تثبيت، فنكتب الخطوات
 function iosHelp() {
   installStatus('للتثبيت: اضغط زر المشاركة في المتصفح، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».');
-  markAsked();
 }
 
 window.addEventListener('beforeinstallprompt', e => {
@@ -487,16 +476,12 @@ window.addEventListener('appinstalled', () => {
   $('installBtn').hidden = true;
   installStatus('✓ تم التثبيت. افتح «ضبط المحفوظ» من الشاشة الرئيسية.', 'done', 10000);
 });
-document.addEventListener('click', e => {
-  if (!e.target.closest('#installBtn') && !installed() && !askedBefore()) install();
-}, true);
 
 $('installBtn').onclick = async () => {
   if (isIOS) return iosHelp();
   if (await install()) return;
   installStatus('التثبيت غير متاح الآن. قد يكون التطبيق مثبّتاً، أو افتح الرابط في Chrome.', '', 8000);
 };
-if (isIOS && !installed() && !askedBefore()) iosHelp();
 // آيفون لا يرسل إشعاراً، فنؤكد التثبيت عند أول فتح من الشاشة الرئيسية
 if (isIOS && installed()) {
   try {
