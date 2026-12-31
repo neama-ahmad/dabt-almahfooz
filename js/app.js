@@ -128,7 +128,7 @@ async function record(card) {
   stop.hidden = true;
   stopAudio();
   const wave = card.querySelector('.wave');
-  heard.classList.remove('bad');
+  heard.classList.remove('bad', 'checking');
   heard.textContent = Voice.isReady() ? '' : 'جاري تجهيز التلاوة…';
   heard.hidden = Voice.isReady();
   try {
@@ -150,9 +150,11 @@ async function checkVoice(card) {
   card.querySelector('.stop-btn').hidden = true;
   heard.hidden = false;
   heard.textContent = 'جاري التحقق…';
+  heard.classList.add('checking');
   let result;
   try { result = await Voice.stop(); }
   catch (e) { heard.textContent = 'تعذر التحقق. اضغط إغلاق وأعد المحاولة.'; return; }
+  heard.classList.remove('checking');
   if (!result || result.owner !== card || card.querySelector('.write-area').hidden) return;
 
   // نحاسب على الكلمات والحركات فقط، لا على أحكام التجويد
@@ -447,24 +449,43 @@ async function install() {
   installEvent = null;
   markAsked();
   await event.prompt();
+  const { outcome } = (await event.userChoice) || {};
+  if (outcome === 'accepted' && !installDone) {
+    installStatus('جاري تثبيت التطبيق… انتظر قليلاً', 'busy');
+    // بعض الأجهزة لا ترسل إشعار الانتهاء
+    installTimer = setTimeout(() => installStatus('قد يستغرق التثبيت وقتاً. تحقق من الشاشة الرئيسية بعد قليل.'), 60000);
+  } else if (outcome === 'dismissed') {
+    installStatus('لم يتم التثبيت. يمكنك التثبيت لاحقاً من زر «تثبيت التطبيق».', '', 6000);
+  }
   return true;
+}
+
+// شريط حالة التثبيت أسفل الشاشة
+let installDone = false, installTimer = null, hideTimer = null;
+function installStatus(text, state = '', hideAfter = 0) {
+  const bar = $('installHelp');
+  clearTimeout(hideTimer);
+  bar.textContent = text;
+  bar.className = state;
+  bar.hidden = false;
+  if (hideAfter) hideTimer = setTimeout(() => { bar.hidden = true; }, hideAfter);
 }
 
 // آيفون لا يملك نافذة تثبيت، فنكتب الخطوات
 function iosHelp() {
-  $('installHelp').textContent = 'للتثبيت: اضغط زر المشاركة في المتصفح، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».';
-  $('installHelp').hidden = false;
+  installStatus('للتثبيت: اضغط زر المشاركة في المتصفح، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».');
   markAsked();
 }
 
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
-  $('installHelp').hidden = true;
 });
 window.addEventListener('appinstalled', () => {
+  installDone = true;
+  clearTimeout(installTimer);
   $('installBtn').hidden = true;
-  $('installHelp').hidden = true;
+  installStatus('✓ تم التثبيت. افتح «ضبط المحفوظ» من الشاشة الرئيسية.', 'done', 10000);
 });
 document.addEventListener('click', e => {
   if (!e.target.closest('#installBtn') && !installed() && !askedBefore()) install();
@@ -473,10 +494,18 @@ document.addEventListener('click', e => {
 $('installBtn').onclick = async () => {
   if (isIOS) return iosHelp();
   if (await install()) return;
-  $('installHelp').textContent = 'التثبيت غير متاح الآن. قد يكون التطبيق مثبّتاً، أو افتح الرابط في Chrome.';
-  $('installHelp').hidden = false;
+  installStatus('التثبيت غير متاح الآن. قد يكون التطبيق مثبّتاً، أو افتح الرابط في Chrome.', '', 8000);
 };
 if (isIOS && !installed() && !askedBefore()) iosHelp();
+// آيفون لا يرسل إشعاراً، فنؤكد التثبيت عند أول فتح من الشاشة الرئيسية
+if (isIOS && installed()) {
+  try {
+    if (localStorage.getItem('installedSeen') !== '1') {
+      localStorage.setItem('installedSeen', '1');
+      installStatus('✓ تم تثبيت التطبيق.', 'done', 6000);
+    }
+  } catch (e) {}
+}
 
 // ——— تجهيز التلاوة عند فتح التطبيق حتى لا ينتظر الطالب ———
 window.addEventListener('load', () => setTimeout(() => {
