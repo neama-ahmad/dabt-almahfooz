@@ -427,32 +427,51 @@ $('starter').addEventListener('click', e => {
 // ——— تثبيت التطبيق ———
 let installEvent = null;
 const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('installBtn').hidden = installed();
+
+// مربع التثبيت يظهر تلقائياً مرة واحدة فقط لمن لم يثبّت
+function askedBefore() {
+  try { return localStorage.getItem('installAsked') === '1'; } catch (e) { return false; }
+}
+function showInstall() {
+  $('iosSteps').hidden = !isIOS;
+  $('installNow').hidden = isIOS;
+  $('installNote').textContent = '';
+  $('installModal').hidden = false;
+  try { localStorage.setItem('installAsked', '1'); } catch (e) {}
+}
+const closeInstall = () => { $('installModal').hidden = true; };
+
+async function install() {
+  if (!installEvent) {
+    // المتصفح لم يتح التثبيت (مثبّت سابقاً أو متصفح لا يدعمه)
+    showInstall();
+    $('installNote').textContent = 'التثبيت غير متاح الآن. افتح الرابط في متصفح Chrome، أو تأكد أن التطبيق غير مثبّت مسبقاً.';
+    return;
+  }
+  const event = installEvent;
+  installEvent = null;
+  closeInstall();
+  await event.prompt();
+}
 
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
+  $('installNote').textContent = '';
+  if (!installed() && !askedBefore()) showInstall();
 });
 window.addEventListener('appinstalled', () => {
   $('installBtn').hidden = true;
-  $('installHelp').hidden = true;
+  closeInstall();
 });
 
-$('installBtn').onclick = async () => {
-  if (installEvent) {
-    const event = installEvent;
-    installEvent = null;
-    await event.prompt();
-    return;
-  }
-  // متصفحات لا توفر نافذة التثبيت (مثل Safari): نعرض الخطوات
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('installHelp').textContent = ios
-    ? 'اضغط زر المشاركة في المتصفح، ثم اختر «إضافة إلى الشاشة الرئيسية».'
-    : 'افتح قائمة المتصفح، ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
-  $('installHelp').hidden = !$('installHelp').hidden;
-};
+$('installBtn').onclick = () => (isIOS ? showInstall() : install());
+$('installNow').onclick = install;
+$('installLater').onclick = closeInstall;
+if (isIOS && !installed() && !askedBefore()) showInstall();
 
 // ——— تجهيز التلاوة عند فتح التطبيق حتى لا ينتظر الطالب ———
 window.addEventListener('load', () => setTimeout(() => {
