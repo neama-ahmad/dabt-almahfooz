@@ -175,6 +175,7 @@ async function checkVoice(card) {
     else correct++;
   });
 
+  const quiet = result.peak < -38 ? ' صوتك منخفض، قرّب الجوال من فمك.' : '';
   heard.hidden = true;
   out.textContent = '';
   const say = (text, type) => {
@@ -185,14 +186,14 @@ async function checkVoice(card) {
   };
   // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
   if (!correct && !extra.length) {
-    say('تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد المحاولة.', 'bad');
+    say('تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
     return;
   }
   const quote = list => list.map(w => `(${w})`).join(' ');
   if (wrong.length) say(`أنت أخطأت في ${wrong.length === 1 ? 'هذه الكلمة' : 'هذه الكلمات'}: ${quote(wrong)}`, 'bad');
   if (extra.length) say(`قرأت زيادة بعد: ${quote(extra)}`, 'bad');
   if (missing) say(missingText(missing), 'bad');
-  if (wrong.length || extra.length || missing) say('اضغط «إغلاق» ثم أعد المحاولة.', 'bad');
+  if (wrong.length || extra.length || missing) say('اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
   else say('أحسنت، قراءتك صحيحة.', 'good');
 }
 // يمسح المحاولة ويعيد المربع كما كان
@@ -431,47 +432,51 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('installBtn').hidden = installed();
 
-// مربع التثبيت يظهر تلقائياً مرة واحدة فقط لمن لم يثبّت
+// في أندرويد تظهر نافذة التثبيت الخاصة بالمتصفح نفسه، ولا ننشئ مربعاً خاصاً.
+// المتصفح لا يسمح بفتحها إلا بعد لمسة، فنفتحها مع أول لمسة في أول مرة فقط.
 function askedBefore() {
   try { return localStorage.getItem('installAsked') === '1'; } catch (e) { return false; }
 }
-function showInstall() {
-  $('iosSteps').hidden = !isIOS;
-  $('installNow').hidden = isIOS;
-  $('installNote').textContent = '';
-  $('installModal').hidden = false;
+function markAsked() {
   try { localStorage.setItem('installAsked', '1'); } catch (e) {}
 }
-const closeInstall = () => { $('installModal').hidden = true; };
 
 async function install() {
-  if (!installEvent) {
-    // المتصفح لم يتح التثبيت (مثبّت سابقاً أو متصفح لا يدعمه)
-    showInstall();
-    $('installNote').textContent = 'التثبيت غير متاح الآن. افتح الرابط في متصفح Chrome، أو تأكد أن التطبيق غير مثبّت مسبقاً.';
-    return;
-  }
+  if (!installEvent) return false;
   const event = installEvent;
   installEvent = null;
-  closeInstall();
+  markAsked();
   await event.prompt();
+  return true;
+}
+
+// آيفون لا يملك نافذة تثبيت، فنكتب الخطوات
+function iosHelp() {
+  $('installHelp').textContent = 'للتثبيت: اضغط زر المشاركة في المتصفح، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».';
+  $('installHelp').hidden = false;
+  markAsked();
 }
 
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
-  $('installNote').textContent = '';
-  if (!installed() && !askedBefore()) showInstall();
+  $('installHelp').hidden = true;
 });
 window.addEventListener('appinstalled', () => {
   $('installBtn').hidden = true;
-  closeInstall();
+  $('installHelp').hidden = true;
 });
+document.addEventListener('click', e => {
+  if (!e.target.closest('#installBtn') && !installed() && !askedBefore()) install();
+}, true);
 
-$('installBtn').onclick = () => (isIOS ? showInstall() : install());
-$('installNow').onclick = install;
-$('installLater').onclick = closeInstall;
-if (isIOS && !installed() && !askedBefore()) showInstall();
+$('installBtn').onclick = async () => {
+  if (isIOS) return iosHelp();
+  if (await install()) return;
+  $('installHelp').textContent = 'التثبيت غير متاح الآن. قد يكون التطبيق مثبّتاً، أو افتح الرابط في Chrome.';
+  $('installHelp').hidden = false;
+};
+if (isIOS && !installed() && !askedBefore()) iosHelp();
 
 // ——— تجهيز التلاوة عند فتح التطبيق حتى لا ينتظر الطالب ———
 window.addEventListener('load', () => setTimeout(() => {
