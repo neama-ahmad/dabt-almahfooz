@@ -179,8 +179,6 @@ async function checkVoice(card) {
   heard.classList.remove('checking');
   if (!result || result.owner !== card || card.querySelector('.write-area').hidden) return;
 
-  // سطر تشخيصي لمقارنة السرعة بين المتصفح والتطبيق المثبّت
-  $('diag').textContent = `النسخة 31 • زمن التحقق ${result.seconds.toFixed(1)} ث • الأنوية ${result.threads} • ${installed() ? 'التطبيق' : 'المتصفح'}`;
   // نحاسب على الكلمات والحركات فقط، لا على أحكام التجويد
   const mistakes = result.mistakes.filter(m => !TAJWEED.includes(m.errorClass));
   const ayah = Number(card.id.slice(1));
