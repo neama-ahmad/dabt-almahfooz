@@ -337,8 +337,8 @@ function showSurah(number) {
         <div class="txt">${v.text}</div>
         <div class="verse-footer">
           <span class="ref">${s.name} - آية ${ar(v.id)}</span>
-          <button class="copy-btn audio-btn" hidden>${LISTEN}</button>
           <button class="copy-btn pen-btn" hidden><i class="fa-solid fa-pen"></i> كتابة</button>
+          <button class="copy-btn audio-btn" hidden>${LISTEN}</button>
           <button class="copy-btn reveal-btn" hidden></button>
         </div>
       </div>`).join('');
@@ -535,11 +535,11 @@ async function keepAwake(on) {
 }
 
 function showState(playingNow) {
-  $('readToggle').innerHTML = playingNow
-    ? '<i class="fa-solid fa-pause"></i> إيقاف مؤقت' : '<i class="fa-solid fa-play"></i> متابعة';
+  $('readToggle').innerHTML = `<i class="fa-solid fa-${playingNow ? 'pause' : 'play'}"></i>`;
+  $('readToggle').setAttribute('aria-label', playingNow ? 'إيقاف مؤقت' : 'متابعة');
   const times = Number($('repeatSelect').value);
   $('readInfo').textContent = `آية ${ar(reading.ayah)} من ${ar(surahs[shown - 1].verses.length)}` +
-    (times > 1 ? ` • المرة ${ar(Math.min(reading.turn, times))} من ${ar(times)}` : '');
+    (times > 1 ? `\nالمرة ${ar(Math.min(reading.turn, times))} من ${ar(times)}` : '');
   keepAwake(playingNow);
 }
 
