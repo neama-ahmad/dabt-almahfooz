@@ -1,11 +1,11 @@
 // غيّر رقم النسخة عند تحديث الملفات
-const CACHE = 'dabt-v7';
+const CACHE = 'dabt-v8';
 const RUNTIME_CACHE = 'tilawa-runtime-1.30.0';
 const RUNTIME = ['tilawa/runtime/ort-wasm-simd-threaded.wasm', 'tilawa/runtime/ort-wasm-simd-threaded.mjs'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/style.css', 'css/mobile-style.css', 'js/app.js', 'js/check.js', 'js/voice.js', 'js/vendor/tilawa.js', 'tilawa/warmup.wav',
+  'css/style.css', 'css/mobile-style.css', 'js/app.js', 'js/check.js', 'js/voice.js', 'js/engine-worker.js', 'js/mic-worklet.js', 'js/vendor/tilawa.js', 'tilawa/warmup.wav',
   'https://cdn.jsdelivr.net/npm/@muslims-community/quran@1.1.0/dist/quran.json',
   'img/logo.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/quran.json',
@@ -39,6 +39,15 @@ async function save(request, response) {
   return response;
 }
 
+// ترويسات تسمح بتشغيل محرك التلاوة على أكثر من نواة
+function isolate(response) {
+  if (!response || !response.status) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 self.addEventListener('fetch', e => {
   const { request } = e;
   const url = new URL(request.url);
@@ -50,13 +59,13 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(request).then(hit => hit || fetch(request).then(async r => {
       if (r.ok) await (await caches.open(RUNTIME_CACHE)).put(request, r.clone());
       return r;
-    })));
+    })).then(isolate));
     return;
   }
   if (url.origin === location.origin) {
     // ملفات التطبيق: الشبكة أولاً لتصل التحديثات، ثم المخزن
     e.respondWith(fetch(request).then(r => save(request, r))
-      .catch(() => caches.match(request, { ignoreSearch: true })));
+      .catch(() => caches.match(request, { ignoreSearch: true })).then(isolate));
   } else {
     // المكتبات والخطوط: المخزن أولاً
     e.respondWith(caches.match(request).then(hit => hit || fetch(request).then(r => save(request, r))));
