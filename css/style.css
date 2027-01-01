@@ -584,3 +584,10 @@ body.dark .wave i { background: #d8b268; }
 #readerBar #readToggle { border: 0; background: var(--gold-grad); color: #fff; min-width: 124px; }
 #readInfo { font-size: 13px; color: var(--muted); text-align: center; }
 body.reading { padding-bottom: 90px; }
+
+#readerBar { flex-wrap: wrap; }
+#readInfo { order: -1; width: 100%; }
+#repeatLabel { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+#repeatSelect { padding: 8px; border: 1px solid var(--primary); border-radius: 10px; background: var(--bg); color: inherit; font-family: 'Flat', sans-serif; font-size: 14px; }
+#readerBar #readToggle { min-width: 0; }
+body.reading { padding-bottom: 120px; }
