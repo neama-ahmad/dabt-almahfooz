@@ -558,8 +558,6 @@ body.dark .heard.bad { color: #ff8a80; }
 #installHelp.busy::before { content: ''; display: inline-block; width: 16px; height: 16px; margin-left: 8px; vertical-align: middle; border: 2px solid var(--primary); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-#diag { text-align: center; font-size: 11px; color: var(--muted); }
-#diag:empty { display: none; }
 
 /* ——— أحجام الخطوط ورسالة التصحيح ——— */
 .check-result { font-size: 14px; font-weight: normal; }
