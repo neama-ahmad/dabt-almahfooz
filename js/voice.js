@@ -1,101 +1,95 @@
-// التعرف على التلاوة بمكتبة Tilawa (tilawa.dev): يعمل على جهاز الطالب
+// التسميع بالتلاوة: الميكروفون هنا، والتعرف (Tilawa) في عامل بالخلفية
 const Voice = (() => {
-  let engine = null, loading = null, lib = null, current = null, listener = null;
+  let worker = null, loading = null, ready = false, current = null, listener = null, count = 0;
+  let loaded, failed;
 
-  // ملفات التعرف مستضافة مع التطبيق (مجلد tilawa)، وتُنزَّل مرة واحدة ثم تُحفظ
-  function load(onProgress) {
-    if (onProgress) listener = onProgress;
-    loading ||= import('./vendor/tilawa.js').then(async module => {
-      lib = module;
-      const base = new URL('tilawa/', document.baseURI).href;
-      engine = await lib.createTilawa({
-        assetBase: base,
-        wasmPaths: base + 'runtime/',
-        telemetry: false, // لا تُرسل أي بيانات استخدام
-        onProgress: p => listener?.(p.stage === 'model' && !p.fromCache
-          ? `جاري تنزيل ملفات التلاوة للمرة الأولى… ${Math.round(100 * p.loaded / p.total)}%`
-          : 'جاري تجهيز التلاوة…')
-      });
-      await warmup().catch(() => {});
-      navigator.storage?.persist?.();
-      return lib;
-    }).catch(e => { loading = null; throw e; });
-    return loading;
+  function onMessage({ data }) {
+    if (data.type === 'progress') return listener?.(data.text);
+    if (data.type === 'ready') { ready = true; return loaded?.(); }
+    if (data.type === 'result') current?.id === data.id && current.resolve?.(data);
+    if (data.type === 'error') {
+      if (!ready) { failed?.(new Error('load')); loading = null; }
+      if (current && (data.id === current.id || !ready)) current.reject?.(new Error('engine'));
+    }
   }
 
-  // تسخين المحرك بتلاوة قصيرة (لا تُشغَّل للطالب) حتى يكون أول تحقق سريعاً
-  async function warmup() {
-    const data = await (await fetch('tilawa/warmup.wav')).arrayBuffer();
-    const context = new OfflineAudioContext(1, 1, 16000);
-    const pcm = (await context.decodeAudioData(data)).getChannelData(0);
-    const session = engine.startMemorization({ surah: 36, fromAyah: 2, toAyah: 2 });
-    for (let i = 0; i < pcm.length; i += 1600) {
-      await session.pushAudio(pcm.slice(i, i + 1600), 16000);
-      await new Promise(r => setTimeout(r)); // لا نجمّد الواجهة
+  function load(onProgress) {
+    if (onProgress) listener = onProgress;
+    if (!worker) {
+      worker = new Worker('js/engine-worker.js', { type: 'module' });
+      worker.onmessage = onMessage;
+      worker.onerror = () => { failed?.(new Error('worker')); current?.reject?.(new Error('worker')); worker = loading = null; };
     }
-    await session.end();
-    session.dispose();
+    loading ||= new Promise((resolve, reject) => {
+      loaded = resolve; failed = reject;
+      worker.postMessage({ type: 'load' });
+      navigator.storage?.persist?.();
+    });
+    return loading;
   }
 
   async function start(owner, surah, ayah, onStatus, onLevel) {
     cancel();
-    const me = current = { owner, heard: new Set(), reached: 0, peak: -100 };
-    let prepared = null;
+    const me = current = { id: ++count, owner, peak: -100 };
+    load(onStatus).catch(() => {});
+    // يُنشأ سياق الصوت من ضغطة الطالب مباشرة (مطلوب في آيفون)
+    const context = me.context = new AudioContext();
     try {
-      // يُطلب الميكروفون من ضغطة الطالب نفسها متى كانت المكتبة محملة
-      prepared = lib ? lib.prepareMicrophone() : null;
-      if (!engine) await load(onStatus);
-      if (current !== me) { prepared?.release(); return false; }
-      prepared ||= lib.prepareMicrophone();
-      me.session = engine.startMemorization({ surah, fromAyah: ayah, toAyah: ayah });
-      me.mic = await engine.listen(me.session, {
-        prepared,
-        onLevel: db => { if (current === me) { me.peak = Math.max(me.peak, db); onLevel?.(db); } },
-        onEvents: events => events.forEach(e => {
-          const found = e.type === 'position' && e.observed[0];
-          if (found && found.span.end.ayah === ayah) me.reached = Math.max(me.reached, found.span.end.word);
-          // نتجاهل التخمين الضعيف الذي قد ينتج عن ضجيج دون تلاوة
-          if (!found || (found.confidence <= 0.5 && !found.support?.matched)) return;
-          const span = found.span;
-          for (let w = span.start.word; w <= span.end.word; w++)
-            if (span.start.ayah === ayah && span.end.ayah === ayah) me.heard.add(w);
-        })
+      me.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true }
       });
-      if (current !== me) { drop(me); return false; }
+      await context.audioWorklet.addModule('js/mic-worklet.js');
+      await context.resume();
+      if (current !== me) { close(me); return false; }
+      worker.postMessage({ type: 'start', id: me.id, surah, ayah });
+      const node = new AudioWorkletNode(context, 'mic');
+      node.port.onmessage = ({ data: pcm }) => {
+        if (current !== me) return;
+        const rms = Math.sqrt(pcm.reduce((sum, v) => sum + v * v, 0) / pcm.length);
+        const db = 20 * Math.log10(rms || 1e-5);
+        me.peak = Math.max(me.peak, db);
+        onLevel?.(db);
+        worker.postMessage({ type: 'audio', id: me.id, pcm, rate: context.sampleRate }, [pcm.buffer]);
+      };
+      context.createMediaStreamSource(me.stream).connect(node);
+      node.connect(context.destination); // العقدة لا تُخرج صوتاً
+      me.recording = true;
       return true;
     } catch (e) {
-      prepared?.release();
+      close(me);
       if (current === me) current = null;
       throw e;
     }
   }
 
-  async function stop() {
-    const me = current;
-    if (!me?.mic) return null;
-    // مهلة قصيرة حتى لا يُقطع آخر الآية عند الضغط على إيقاف
-    await new Promise(r => setTimeout(r, 350));
-    if (current !== me) return null;
-    current = null;
-    await me.mic.stop();
-    const latest = new Map();
-    me.session.mistakes().forEach(m => latest.set(m.id, m));
-    const mistakes = [...latest.values()].filter(m => m.state === 'confirmed');
-    me.session.dispose();
-    return { owner: me.owner, heard: me.heard, reached: me.reached, peak: me.peak, mistakes };
+  function close(me) {
+    me.stream?.getTracks().forEach(t => t.stop());
+    if (me.context && me.context.state !== 'closed') me.context.close();
   }
 
-  function drop(s) {
-    const end = s.mic ? s.mic.stop() : Promise.resolve();
-    end.catch(() => {}).then(() => s.session?.dispose());
+  async function stop() {
+    const me = current;
+    if (!me?.recording) return null;
+    // مهلة قصيرة حتى لا يُقطع آخر الآية
+    await new Promise(r => setTimeout(r, 200));
+    if (current !== me) return null;
+    close(me);
+    const data = await new Promise((resolve, reject) => {
+      me.resolve = resolve; me.reject = reject;
+      worker.postMessage({ type: 'stop', id: me.id });
+    });
+    if (current !== me) return null;
+    current = null;
+    return { owner: me.owner, heard: new Set(data.heard), reached: data.reached, mistakes: data.mistakes, peak: me.peak };
   }
 
   function cancel(owner) {
     if (!current || (owner && current.owner !== owner)) return;
-    const s = current;
+    close(current);
+    current.resolve?.({ heard: [], mistakes: [] });
     current = null;
-    drop(s);
+    worker?.postMessage({ type: 'cancel' });
   }
 
-  return { load, start, stop, cancel, isReady: () => !!engine };
+  return { load, start, stop, cancel, isReady: () => ready };
 })();
