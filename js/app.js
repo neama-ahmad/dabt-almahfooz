@@ -537,12 +537,14 @@ async function keepAwake(on) {
 function showState(playingNow) {
   $('readToggle').innerHTML = playingNow
     ? '<i class="fa-solid fa-pause"></i> إيقاف مؤقت' : '<i class="fa-solid fa-play"></i> متابعة';
-  $('readInfo').textContent = `آية ${ar(reading.ayah)} من ${ar(surahs[shown - 1].verses.length)}`;
+  const times = Number($('repeatSelect').value);
+  $('readInfo').textContent = `آية ${ar(reading.ayah)} من ${ar(surahs[shown - 1].verses.length)}` +
+    (times > 1 ? ` • المرة ${ar(Math.min(reading.turn, times))} من ${ar(times)}` : '');
   keepAwake(playingNow);
 }
 
 function readAyah(ayah) {
-  reading = { ayah };
+  reading = { ayah, turn: 1 };
   const card = $('a' + ayah);
   highlight(card);
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -594,7 +596,16 @@ $('results').addEventListener('click', e => {
 // عند انتهاء آية ننتقل إلى التالية حتى آخر السورة
 player.onended = () => {
   if (!reading) return stopAudio();
+  // نعيد الآية نفسها حتى يكتمل عدد التكرار
+  if (reading.turn < Number($('repeatSelect').value)) {
+    reading.turn++;
+    player.currentTime = 0;
+    return resume();
+  }
   if (reading.ayah < surahs[shown - 1].verses.length) return readAyah(reading.ayah + 1);
   stopAudio();
   $('status').textContent = `تمت تلاوة سورة ${surahs[shown - 1].name}`;
 };
+
+for (let n = 1; n <= 10; n++) $('repeatSelect').add(new Option(n === 1 ? 'مرة' : `${ar(n)} مرات`, n));
+$('repeatSelect').onchange = () => { if (reading) showState(!player.paused); };
