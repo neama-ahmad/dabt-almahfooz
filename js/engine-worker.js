@@ -8,7 +8,8 @@ let threads = 1;
 
 async function load() {
   const base = new URL('../tilawa/', self.location.href).href;
-  threads = 1; // تجربة: نواة واحدة لمقارنة السرعة
+  // نواتان: أسرع من واحدة في تجربة على الجوال
+  threads = self.crossOriginIsolated ? Math.min(2, navigator.hardwareConcurrency || 1) : 1;
   engine = await createTilawa({
     assetBase: base,
     wasmPaths: base + 'runtime/',
