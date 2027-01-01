@@ -88,9 +88,10 @@
 
 
   .chip {
-    padding: 12px;
+    padding: 9px;
     font-size: 14px;
-    width:60%;
+    width:40%;
+    text-align: center;
   }
 
   .verse {
