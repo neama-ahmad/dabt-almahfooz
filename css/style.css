@@ -575,3 +575,12 @@ body.dark .heard.bad { color: #ff8a80; }
 .wave i:nth-child(5n+2) { animation-duration: 1.25s; }
 body.dark .input-box { border-color: #b88936; }
 body.dark .wave i { background: #d8b268; }
+
+/* الاستماع المتواصل */
+#readBtn { display: block; width: 100%; margin: 0 0 12px; padding: 12px; border: 0; border-radius: 14px; background: var(--gold-grad); color: #fff; font-family: 'Flat', sans-serif; font-size: 16px; cursor: pointer; }
+#readBtn[hidden], #readerBar[hidden] { display: none; }
+#readerBar { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; width: min(440px, calc(100% - 20px)); padding: 8px; border: 1.5px solid var(--primary); border-radius: 18px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,.3); }
+#readerBar button { padding: 10px 14px; border: 1px solid var(--primary); border-radius: 12px; background: transparent; color: inherit; font-family: 'Flat', sans-serif; font-size: 14px; white-space: nowrap; cursor: pointer; }
+#readerBar #readToggle { border: 0; background: var(--gold-grad); color: #fff; min-width: 124px; }
+#readInfo { font-size: 13px; color: var(--muted); text-align: center; }
+body.reading { padding-bottom: 90px; }
