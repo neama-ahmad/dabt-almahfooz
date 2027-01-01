@@ -10,8 +10,8 @@
   }
 
   .theme-toggle {
-    padding: 6px 12px;
-    font-size: 12.5px;
+    padding: 8px 12px;
+    font-size: 13px;
     gap: 6px;
   }
 
@@ -62,7 +62,7 @@
   }
 
   input[type="text"]::placeholder {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .dropdowns-grid {
@@ -72,12 +72,12 @@
   }
 
   .select-box label {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .select-box select {
     padding: 9px 11px;
-    font-size: 13.5px;
+    font-size: 14px;
     border-radius: 9px;
   }
 
@@ -137,7 +137,7 @@
     width: 100%;
     justify-content: center;
     padding: 7px 12px;
-    font-size: 12px;
+    font-size: 14px;
   }
 
   #more {
