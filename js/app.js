@@ -115,6 +115,28 @@ const missingText = n => n === 1 ? 'كلمة واحدة ناقصة' : n === 2 ? 
   : n <= 10 ? `${ar(n)} كلمات ناقصة` : `${ar(n)} كلمة ناقصة`;
 
 // أنواع أخطاء التجويد التي لا نحاسب عليها
+// وصف دقيق لكل نوع خطأ
+const ERRORS = {
+  wrong_word: 'قرأت كلمة مختلفة', added_word: 'زدت كلمة بعدها',
+  short_vowel: 'خطأ في الحركة', long_vowel: 'خطأ في حرف المد', missing_shadda: 'لم تُظهر الشدة',
+  consonant_h_ha: 'التبس حرفا الحاء والهاء', consonant_ain_hamza: 'التبس حرفا العين والهمزة',
+  consonant_sad_sin: 'التبس حرفا الصاد والسين', consonant_dad_dal: 'التبس حرفا الضاد والدال',
+  consonant_ta_ta: 'التبس حرفا التاء والطاء', consonant_qaf_kaf: 'التبس حرفا القاف والكاف',
+  consonant_dhal_zay: 'التبس حرفا الذال والزاي', consonant_tha_sin: 'التبس حرفا الثاء والسين',
+  consonant_zha_dhal: 'التبس حرفا الظاء والذال', consonant_kha_ha: 'التبس حرفا الخاء والحاء',
+  consonant_shin_sin: 'التبس حرفا الشين والسين', consonant_other: 'خطأ في نطق أحد الحروف'
+};
+
+// علامة صح خضراء ثم تظهر الآية الصحيحة مباشرة
+function praise(card, out) {
+  const p = document.createElement('p');
+  p.className = 'good praise';
+  p.innerHTML = '<i class="fa-solid fa-circle-check"></i> أحسنت';
+  out.textContent = '';
+  out.append(p);
+  setHidden(card, false);
+}
+
 const TAJWEED = ['madd_natural', 'vowel_length', 'tafkheem', 'ghunna', 'qalqalah'];
 
 // التسميع بالتلاوة: يسجل الطالب صوته ثم تُعرض نتيجة كل كلمة
@@ -129,8 +151,8 @@ async function record(card) {
   stopAudio();
   const wave = card.querySelector('.wave');
   heard.classList.remove('bad', 'checking');
-  heard.textContent = Voice.isReady() ? '' : 'جاري تجهيز التلاوة…';
-  heard.hidden = Voice.isReady();
+  heard.textContent = '';
+  heard.hidden = true;
   try {
     const started = await Voice.start(card, shown, Number(card.id.slice(1)),
       text => { heard.textContent = text; }, waveMeter(wave));
@@ -162,7 +184,7 @@ async function checkVoice(card) {
   const ayah = Number(card.id.slice(1));
   const words = surahs[shown - 1].verses[ayah - 1].text.split(/\s+/).filter(w => /[\u0621-\u064A\u0671]/.test(w));
   const reached = Math.max(result.reached || 0, ...result.heard);
-  const wrong = [], extra = [];
+  const notes = [];
   let missing = 0, correct = 0;
   words.forEach((word, i) => {
     const found = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1)
@@ -172,12 +194,10 @@ async function checkVoice(card) {
       missing++;
       return;
     }
-    if (found.includes('added_word')) extra.push(word);
-    if (found.some(c => c !== 'added_word')) wrong.push(word);
-    else correct++;
+    if (!found.some(c => c !== 'added_word')) correct++;
+    if (found.length) notes.push([word, [...new Set(found.map(c => ERRORS[c] || 'خطأ في النطق'))].join('، ')]);
   });
 
-  const quiet = result.peak < -38 ? ' صوتك منخفض، قرّب الجوال من فمك.' : '';
   heard.hidden = true;
   out.textContent = '';
   const say = (text, type) => {
@@ -186,17 +206,16 @@ async function checkVoice(card) {
     p.textContent = text;
     out.append(p);
   };
+  const quiet = result.peak < -38 ? ' صوتك منخفض، قرّب الجوال من فمك.' : '';
   // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
-  if (!correct && !extra.length) {
+  if (!correct && !notes.some(n => n[1] === ERRORS.added_word)) {
     say('تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
     return;
   }
-  const quote = list => list.map(w => `(${w})`).join(' ');
-  if (wrong.length) say(`أنت أخطأت في ${wrong.length === 1 ? 'هذه الكلمة' : 'هذه الكلمات'}: ${quote(wrong)}`, 'bad');
-  if (extra.length) say(`قرأت زيادة بعد: ${quote(extra)}`, 'bad');
+  if (!notes.length && !missing) return praise(card, out);
+  notes.forEach(([word, text]) => say(`(${word}): ${text}`, 'bad'));
   if (missing) say(missingText(missing), 'bad');
-  if (wrong.length || extra.length || missing) say('اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
-  else say('أحسنت، قراءتك صحيحة.', 'good');
+  say('اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
 }
 // يمسح المحاولة ويعيد المربع كما كان
 function closeEditor(card) {
@@ -262,6 +281,7 @@ async function checkAyah(card) {
   const report = [];
   if (wrongCount) report.push(`عدد الأخطاء: ${ar(wrongCount)}`);
   if (missing) report.push(missingText(missing));
+  if (!errors) { box.hidden = true; return praise(card, out); }
   const title = document.createElement('p');
   title.className = errors ? 'bad' : 'good';
   title.textContent = errors ? report.join(' • ')
@@ -298,7 +318,7 @@ function showSurah(number) {
           <textarea rows="3" lang="ar" dir="rtl" spellcheck="false" autocomplete="off" autocorrect="off" aria-label="اكتب الآية ${v.id}" placeholder="اكتب الآية هنا"></textarea>
           <div class="heard" hidden aria-live="polite"></div>
           <div class="wave" aria-hidden="true">${'<i></i>'.repeat(28)}</div>
-          <button class="copy-btn stop-btn verify-btn" hidden><i class="fa-solid fa-stop"></i> إيقاف وتحقق</button>
+          <button class="copy-btn stop-btn verify-btn" hidden><i class="fa-solid fa-check"></i> تحقق</button>
           <button class="copy-btn check-btn verify-btn"><i class="fa-solid fa-check"></i> تحقق</button>
           </div>
           <div class="check-result" aria-live="polite"></div>
@@ -439,24 +459,15 @@ async function install() {
   const event = installEvent;
   installEvent = null;
   await event.prompt();
-  const { outcome } = (await event.userChoice) || {};
-  if (outcome === 'accepted' && !installDone) {
-    installStatus('جاري تثبيت التطبيق… انتظر قليلاً', 'busy');
-    // بعض الأجهزة لا ترسل إشعار الانتهاء
-    installTimer = setTimeout(() => installStatus('قد يستغرق التثبيت وقتاً. تحقق من الشاشة الرئيسية بعد قليل.'), 60000);
-  } else if (outcome === 'dismissed') {
-    installStatus('لم يتم التثبيت. يمكنك التثبيت لاحقاً من زر «تثبيت التطبيق».', '', 6000);
-  }
   return true;
 }
 
-// شريط حالة التثبيت أسفل الشاشة
-let installDone = false, installTimer = null, hideTimer = null;
+// رسالة قصيرة أسفل الشاشة (خطوات آيفون أو تعذر التثبيت)
+let hideTimer = null;
 function installStatus(text, state = '', hideAfter = 0) {
   const bar = $('installHelp');
   clearTimeout(hideTimer);
   bar.textContent = text;
-  bar.className = state;
   bar.hidden = false;
   if (hideAfter) hideTimer = setTimeout(() => { bar.hidden = true; }, hideAfter);
 }
@@ -471,10 +482,8 @@ window.addEventListener('beforeinstallprompt', e => {
   installEvent = e;
 });
 window.addEventListener('appinstalled', () => {
-  installDone = true;
-  clearTimeout(installTimer);
   $('installBtn').hidden = true;
-  installStatus('✓ تم التثبيت. افتح «ضبط المحفوظ» من الشاشة الرئيسية.', 'done', 10000);
+  $('installHelp').hidden = true;
 });
 
 $('installBtn').onclick = async () => {
@@ -482,21 +491,14 @@ $('installBtn').onclick = async () => {
   if (await install()) return;
   installStatus('التثبيت غير متاح الآن. قد يكون التطبيق مثبّتاً، أو افتح الرابط في Chrome.', '', 8000);
 };
-// آيفون لا يرسل إشعاراً، فنؤكد التثبيت عند أول فتح من الشاشة الرئيسية
-if (isIOS && installed()) {
-  try {
-    if (localStorage.getItem('installedSeen') !== '1') {
-      localStorage.setItem('installedSeen', '1');
-      installStatus('✓ تم تثبيت التطبيق.', 'done', 6000);
-    }
-  } catch (e) {}
-}
 
 // ——— تجهيز التلاوة عند فتح التطبيق حتى لا ينتظر الطالب ———
-window.addEventListener('load', () => setTimeout(() => {
+window.addEventListener('load', () => {
+  if (!window.Worker) return;
   if (!navigator.mediaDevices?.getUserMedia) return;
   const note = $('voiceStatus');
-  Voice.load(text => { note.textContent = text; note.hidden = false; })
+  // الرسالة تظهر فقط أثناء التنزيل الأول، وبعدها يتم التجهيز بصمت
+  Voice.load(text => { note.textContent = text; note.hidden = !text; })
     .then(() => { note.hidden = true; })
     .catch(() => { note.hidden = true; });
-}, 500));
+});
