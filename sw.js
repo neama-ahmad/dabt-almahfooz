@@ -1,11 +1,11 @@
 // غيّر رقم النسخة عند تحديث الملفات
-const CACHE = 'dabt-v8';
+const CACHE = 'dabt-v9';
 const RUNTIME_CACHE = 'tilawa-runtime-1.30.0';
 const RUNTIME = ['tilawa/runtime/ort-wasm-simd-threaded.wasm', 'tilawa/runtime/ort-wasm-simd-threaded.mjs'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/style.css', 'css/mobile-style.css', 'js/app.js', 'js/check.js', 'js/voice.js', 'js/engine-worker.js', 'js/mic-worklet.js', 'js/vendor/tilawa.js', 'tilawa/warmup.wav',
+  'css/style.css', 'css/mobile-style.css', 'js/app.js', 'js/check.js', 'js/voice.js', 'js/explain.js', 'js/engine-worker.js', 'js/mic-worklet.js', 'js/vendor/tilawa.js', 'tilawa/warmup.wav',
   'https://cdn.jsdelivr.net/npm/@muslims-community/quran@1.1.0/dist/quran.json',
   'img/logo.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/quran.json',
