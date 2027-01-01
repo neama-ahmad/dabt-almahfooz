@@ -4,20 +4,23 @@ import { createTilawa } from './vendor/tilawa.js';
 let engine = null, ready = null, session = null, id = 0, heard, reached;
 let queue = Promise.resolve(); // تُنفَّذ الرسائل بالترتيب، فلا يضيع صوت أثناء التجهيز
 
+let threads = 1;
+
 async function load() {
   const base = new URL('../tilawa/', self.location.href).href;
+  threads = self.crossOriginIsolated ? Math.min(2, navigator.hardwareConcurrency || 1) : 1;
   engine = await createTilawa({
     assetBase: base,
     wasmPaths: base + 'runtime/',
-    // أكثر من نواة إن سمح المتصفح، لتسريع التحقق
-    threads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1,
+    // نواتان فقط: الأنوية الضعيفة في الجوال تُبطئ التحقق
+    threads,
     telemetry: false, // لا تُرسل أي بيانات استخدام
     onProgress: p => {
       if (p.stage === 'model' && !p.fromCache)
         postMessage({ type: 'progress', text: `جاري تنزيل ملفات التلاوة للمرة الأولى… ${Math.round(100 * p.loaded / p.total)}%` });
     }
   });
-  postMessage({ type: 'ready' });
+  postMessage({ type: 'ready', threads });
 }
 
 // تسخين بتلاوة قصيرة حتى يكون أول تحقق سريعاً
@@ -64,7 +67,7 @@ const handlers = {
     const latest = new Map();
     session.mistakes().forEach(x => latest.set(x.id, x));
     const mistakes = [...latest.values()].filter(x => x.state === 'confirmed')
-      .map(x => ({ errorClass: x.errorClass, location: { ayah: x.location.ayah, word: x.location.word } }));
+      .map(x => ({ errorClass: x.errorClass, expected: x.expected, observed: x.observed, location: { ayah: x.location.ayah, word: x.location.word } }));
     session.dispose();
     session = null;
     postMessage({ type: 'result', id: m.id, heard: [...heard], reached, mistakes });
