@@ -1,11 +1,11 @@
 // التسميع بالتلاوة: الميكروفون هنا، والتعرف (Tilawa) في عامل بالخلفية
 const Voice = (() => {
   let worker = null, loading = null, ready = false, current = null, listener = null, count = 0;
-  let loaded, failed;
+  let loaded, failed, threads = 0;
 
   function onMessage({ data }) {
     if (data.type === 'progress') return listener?.(data.text);
-    if (data.type === 'ready') { ready = true; return loaded?.(); }
+    if (data.type === 'ready') { ready = true; threads = data.threads; return loaded?.(); }
     if (data.type === 'result') current?.id === data.id && current.resolve?.(data);
     if (data.type === 'error') {
       if (!ready) { failed?.(new Error('load')); loading = null; }
@@ -74,13 +74,15 @@ const Voice = (() => {
     await new Promise(r => setTimeout(r, 200));
     if (current !== me) return null;
     close(me);
+    const began = performance.now();
     const data = await new Promise((resolve, reject) => {
       me.resolve = resolve; me.reject = reject;
       worker.postMessage({ type: 'stop', id: me.id });
     });
     if (current !== me) return null;
     current = null;
-    return { owner: me.owner, heard: new Set(data.heard), reached: data.reached, mistakes: data.mistakes, peak: me.peak };
+    return { owner: me.owner, heard: new Set(data.heard), reached: data.reached, mistakes: data.mistakes, peak: me.peak,
+      seconds: (performance.now() - began) / 1000, threads };
   }
 
   function cancel(owner) {
