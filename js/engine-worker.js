@@ -8,11 +8,10 @@ let threads = 1;
 
 async function load() {
   const base = new URL('../tilawa/', self.location.href).href;
-  threads = self.crossOriginIsolated ? Math.min(2, navigator.hardwareConcurrency || 1) : 1;
+  threads = 1; // تجربة: نواة واحدة لمقارنة السرعة
   engine = await createTilawa({
     assetBase: base,
     wasmPaths: base + 'runtime/',
-    // نواتان فقط: الأنوية الضعيفة في الجوال تُبطئ التحقق
     threads,
     telemetry: false, // لا تُرسل أي بيانات استخدام
     onProgress: p => {
