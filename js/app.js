@@ -16,6 +16,7 @@ const LISTEN = '<i class="fa-solid fa-volume-high"></i> استماع';
 const pad = n => String(n).padStart(3, '0');
 
 function stopAudio() {
+  endReading();
   player.pause();
   if (playing) {
     playing.innerHTML = LISTEN;
@@ -47,6 +48,7 @@ function showAudioButtons() {
 $('reciterSelect').onchange = () => { stopAudio(); showAudioButtons(); };
 
 function applyTasmee() {
+  updateReader();
   showAudioButtons();
   const method = $('methodSelect').value;
   const mode = method ? $('subSelect').value : '';
@@ -460,7 +462,9 @@ let installEvent = null;
 const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-$('installBtn').hidden = installed();
+// الزر يظهر فقط إن لم يكن التطبيق مثبّتاً:
+// أندرويد لا يتيح التثبيت (beforeinstallprompt) إلا لغير المثبّت، فننتظره
+$('installBtn').hidden = !isIOS || installed();
 
 async function install() {
   if (!installEvent) return false;
@@ -488,6 +492,7 @@ function iosHelp() {
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
+  $('installBtn').hidden = installed();
 });
 window.addEventListener('appinstalled', () => {
   $('installBtn').hidden = true;
@@ -510,3 +515,86 @@ window.addEventListener('load', () => {
     .then(() => { note.hidden = true; })
     .catch(() => { note.hidden = true; });
 });
+
+// ——— الاستماع المتواصل للسورة (في وضع القراءة) ———
+let reading = null, wakeLock = null;
+const audioUrl = ayah => `https://everyayah.com/data/${$('reciterSelect').value}/${pad(shown)}${pad(ayah)}.mp3`;
+
+function updateReader() {
+  const readMode = !$('methodSelect').value;
+  if (!readMode && reading) stopAudio();
+  $('readBtn').hidden = !readMode || !shown || !!reading;
+}
+
+// تبقى الشاشة مضاءة أثناء المتابعة إن دعم الجهاز ذلك
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock) wakeLock = await navigator.wakeLock?.request('screen');
+    if (!on || !reading) { await wakeLock?.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+
+function showState(playingNow) {
+  $('readToggle').innerHTML = playingNow
+    ? '<i class="fa-solid fa-pause"></i> إيقاف مؤقت' : '<i class="fa-solid fa-play"></i> متابعة';
+  $('readInfo').textContent = `آية ${ar(reading.ayah)} من ${ar(surahs[shown - 1].verses.length)}`;
+  keepAwake(playingNow);
+}
+
+function readAyah(ayah) {
+  reading = { ayah };
+  const card = $('a' + ayah);
+  highlight(card);
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  player.src = audioUrl(ayah);
+  showState(true);
+  resume();
+}
+
+function resume() {
+  player.play().then(() => reading && showState(true))
+    .catch(err => { if (err.name !== 'AbortError') audioFailed(); });
+}
+
+function endReading() {
+  if (!reading) return;
+  reading = null;
+  player.pause();
+  keepAwake(false);
+  $('readerBar').hidden = true;
+  document.body.classList.remove('reading');
+  $('readBtn').hidden = !!$('methodSelect').value;
+}
+
+$('readBtn').onclick = () => {
+  // يبدأ من الآية المظللة، فيختار الطالب موضع البداية بلمسها
+  const start = Number(document.querySelector('.verse.target')?.id.slice(1)) || 1;
+  stopAudio();
+  $('readBtn').hidden = true;
+  $('readerBar').hidden = false;
+  document.body.classList.add('reading');
+  readAyah(start);
+};
+$('readToggle').onclick = () => {
+  if (!reading) return;
+  if (player.paused) return resume();
+  player.pause();
+  showState(false);
+};
+$('readEnd').onclick = stopAudio;
+
+// لمس آية أخرى أثناء التلاوة ينقلها إليها
+$('results').addEventListener('click', e => {
+  const card = e.target.closest('.verse');
+  if (!reading || !card || e.target.closest('button, textarea')) return;
+  const ayah = Number(card.id.slice(1));
+  if (ayah !== reading.ayah) readAyah(ayah);
+});
+
+// عند انتهاء آية ننتقل إلى التالية حتى آخر السورة
+player.onended = () => {
+  if (!reading) return stopAudio();
+  if (reading.ayah < surahs[shown - 1].verses.length) return readAyah(reading.ayah + 1);
+  stopAudio();
+  $('status').textContent = `تمت تلاوة سورة ${surahs[shown - 1].name}`;
+};
