@@ -48,7 +48,7 @@
     <div class="select-box">
       <label for="methodSelect">التسميع</label>
       <select id="methodSelect">
-        <option value="">وضع القراءة</option>
+        <option value="">وضع القراءة والحفظ</option>
         <option value="look">التسميع بالنظر</option>
         <option value="write">التسميع بالكتابة</option>
         <option value="voice">التسميع بالتلاوة</option>
@@ -89,10 +89,8 @@
   <div id="readerBar" role="group" aria-label="التحكم بالتلاوة" hidden>
     <button type="button" id="readToggle"></button>
     <span id="readInfo"></span>
-    <label id="repeatLabel">التكرار
-      <select id="repeatSelect" aria-label="عدد مرات تكرار كل آية"></select>
-    </label>
-    <button type="button" id="readEnd"><i class="fa-solid fa-xmark"></i> إنهاء</button>
+    <select id="repeatSelect" aria-label="عدد مرات تكرار كل آية"></select>
+    <button type="button" id="readEnd" aria-label="إنهاء"><i class="fa-solid fa-xmark"></i></button>
   </div>
   <div id="results"></div>
   <footer class="site-footer">
