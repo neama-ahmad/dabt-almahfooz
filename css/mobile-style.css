@@ -92,9 +92,9 @@
   }
 
   .chip {
-    padding: 9px 11px;
+    padding: 12px 11px;
     font-size: 14px;
-    gap: 6px;
+    width:40%;
   }
 
   .chip small {
