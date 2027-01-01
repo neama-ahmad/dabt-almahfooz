@@ -118,7 +118,7 @@ const missingText = n => n === 1 ? 'كلمة واحدة ناقصة' : n === 2 ? 
 // وصف دقيق لكل نوع خطأ
 const ERRORS = {
   wrong_word: 'قرأت كلمة مختلفة', added_word: 'زدت كلمة بعدها',
-  short_vowel: 'خطأ في الحركة', long_vowel: 'خطأ في حرف المد', missing_shadda: 'لم تُظهر الشدة',
+  short_vowel: 'خطأ في التشكيل', long_vowel: 'خطأ في حرف المد', missing_shadda: 'خطأ في التشكيل: لم تُظهر الشدة',
   consonant_h_ha: 'التبس حرفا الحاء والهاء', consonant_ain_hamza: 'التبس حرفا العين والهمزة',
   consonant_sad_sin: 'التبس حرفا الصاد والسين', consonant_dad_dal: 'التبس حرفا الضاد والدال',
   consonant_ta_ta: 'التبس حرفا التاء والطاء', consonant_qaf_kaf: 'التبس حرفا القاف والكاف',
@@ -179,6 +179,8 @@ async function checkVoice(card) {
   heard.classList.remove('checking');
   if (!result || result.owner !== card || card.querySelector('.write-area').hidden) return;
 
+  // سطر تشخيصي لمقارنة السرعة بين المتصفح والتطبيق المثبّت
+  $('diag').textContent = `النسخة 30 • زمن التحقق ${result.seconds.toFixed(1)} ث • الأنوية ${result.threads} • ${installed() ? 'التطبيق' : 'المتصفح'}`;
   // نحاسب على الكلمات والحركات فقط، لا على أحكام التجويد
   const mistakes = result.mistakes.filter(m => !TAJWEED.includes(m.errorClass));
   const ayah = Number(card.id.slice(1));
@@ -189,13 +191,21 @@ async function checkVoice(card) {
   words.forEach((word, i) => {
     const found = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1)
       .map(m => m.errorClass);
+    // الحرف والحركة بالضبط إن أمكن تحديدهما
+    const exact = mistakes.filter(m => m.location.ayah === ayah && m.location.word === i + 1 && m.errorClass !== 'added_word')
+      .flatMap(m => Explain(m.expected, m.observed));
     // ناقصة فقط إذا أكد المحرك تجاوزها، أو توقف الطالب قبلها
     if (found.includes('omitted_word') || found.includes('skipped_passage') || (!found.length && i + 1 > reached)) {
       missing++;
       return;
     }
     if (!found.some(c => c !== 'added_word')) correct++;
-    if (found.length) notes.push([word, [...new Set(found.map(c => ERRORS[c] || 'خطأ في النطق'))].join('، ')]);
+    if (found.length) {
+      const general = found.map(c => ERRORS[c] || 'خطأ في النطق');
+      const detail = exact.length ? [...new Set(exact)] : [...new Set(general)];
+      if (exact.length && found.includes('added_word')) detail.push(ERRORS.added_word);
+      notes.push([word, detail.join('، '), found.includes('added_word')]);
+    }
   });
 
   heard.hidden = true;
@@ -208,7 +218,7 @@ async function checkVoice(card) {
   };
   const quiet = result.peak < -38 ? ' صوتك منخفض، قرّب الجوال من فمك.' : '';
   // لم تُطابق أي كلمة: رسالة واضحة دون تفاصيل
-  if (!correct && !notes.some(n => n[1] === ERRORS.added_word)) {
+  if (!correct && !notes.some(n => n[2])) {
     say('تلاوتك غير صحيحة. اضغط «إغلاق» ثم أعد المحاولة.' + quiet, 'bad');
     return;
   }
